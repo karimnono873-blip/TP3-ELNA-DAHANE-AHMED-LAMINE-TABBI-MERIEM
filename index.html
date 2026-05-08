@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TP3 : Filtres Actifs à base d'AOP - Sallen-Key | Dahane Ahmed Lamine & Tabbi Meriem</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        :root {
+            --space-bg: #050510;
+            --pixel-blue: #4cc9f0;
+            --neon-violet: #7b2cbf;
+            --deep-purple: #3c096c;
+            --text-main: #e0e1dd;
+            --glow-blue: 0 0 10px #4cc9f0, 0 0 20px #4cc9f0;
+            --glow-violet: 0 0 10px #7b2cbf, 0 0 20px #7b2cbf;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; scroll-behavior: smooth; }
+
+        body {
+            background-color: var(--space-bg);
+            background-image: radial-gradient(circle at 50% 0%, var(--deep-purple) 0%, transparent 50%), 
+                              radial-gradient(circle at 100% 100%, #10002b 0%, transparent 50%);
+            color: var(--text-main);
+            font-family: 'Rajdhani', sans-serif;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 {
+            font-family: 'Orbitron', sans-serif;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* --- Page de Garde --- */
+        .hero {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            border-bottom: 2px solid var(--neon-violet);
+            box-shadow: 0 10px 30px rgba(123, 44, 191, 0.3);
+            position: relative;
+        }
+
+        .hero h1 { font-size: 3.5rem; color: var(--pixel-blue); text-shadow: var(--glow-blue); margin-bottom: 1rem; }
+        .hero h2 { font-size: 1.5rem; color: var(--text-main); margin-bottom: 2rem; }
+        .hero .credits {
+            margin-top: 3rem; padding: 1.5rem 3rem; background: rgba(60, 9, 108, 0.2);
+            border: 1px solid var(--neon-violet); border-radius: 15px;
+            box-shadow: inset 0 0 15px rgba(123, 44, 191, 0.5);
+        }
+        .hero .credits p { font-size: 1.2rem; margin: 5px 0; }
+        .highlight-violet { color: #c77dff; font-weight: bold; }
+        .highlight-blue { color: var(--pixel-blue); font-weight: bold; }
+
+        /* --- Sections --- */
+        .container { max-width: 1200px; margin: 0 auto; padding: 4rem 2rem; }
+        section {
+            margin-bottom: 5rem; background: rgba(255, 255, 255, 0.02);
+            padding: 2.5rem; border-radius: 20px; border-left: 4px solid var(--pixel-blue);
+            box-shadow: 0 0 20px rgba(76, 201, 240, 0.1); backdrop-filter: blur(10px);
+        }
+        .section-title { font-size: 2rem; color: var(--neon-violet); text-shadow: var(--glow-violet); margin-bottom: 2rem; border-bottom: 1px solid rgba(123, 44, 191, 0.3); padding-bottom: 10px; }
+        h3 { color: var(--pixel-blue); margin: 1.5rem 0 1rem 0; font-size: 1.3rem; }
+
+        /* --- SVG Circuit --- */
+        .circuit-container { text-align: center; margin: 2rem 0; padding: 2rem; background: #080b14; border-radius: 15px; border: 1px dashed var(--pixel-blue); }
+        svg { max-width: 100%; height: auto; filter: drop-shadow(0 0 5px var(--pixel-blue)); }
+        .svg-line { stroke: var(--pixel-blue); stroke-width: 3; fill: none; stroke-linecap: round; }
+        .svg-comp { stroke: var(--neon-violet); stroke-width: 3; fill: #050510; }
+        .svg-text { fill: var(--text-main); font-family: 'Orbitron'; font-size: 16px; }
+        .svg-node { fill: #c77dff; }
+
+        /* --- Math Calculations --- */
+        .math-box {
+            background: rgba(0, 0, 0, 0.4); padding: 1.5rem; border-radius: 10px;
+            margin: 1.5rem 0; border: 1px solid rgba(76, 201, 240, 0.3);
+            font-size: 1.1rem; overflow-x: auto;
+        }
+
+        .alert-box {
+            background: rgba(123, 44, 191, 0.2); border-left: 4px solid var(--neon-violet);
+            padding: 1rem; margin: 1rem 0; border-radius: 0 10px 10px 0; font-style: italic;
+        }
+
+        /* --- Charts --- */
+        .charts-grid { display: grid; grid-template-columns: 1fr; gap: 3rem; margin-top: 2rem; }
+        .chart-wrapper {
+            position: relative; height: 350px; width: 100%;
+            background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 10px; border: 1px solid var(--deep-purple);
+        }
+
+        footer { text-align: center; padding: 2rem; border-top: 1px solid var(--neon-violet); margin-top: 3rem; font-family: 'Orbitron', sans-serif; color: var(--pixel-blue); }
+    </style>
+</head>
+<body>
+
+    <div class="hero">
+        <h1>TP N°3 : Filtres Actifs</h1>
+        <h2>Étude de la Structure Sallen-Key (Passe-Bas & Passe-Haut)</h2>
+        
+        <div class="credits">
+            <p>Présenté à : <span class="highlight-violet">Dr. Laib</span></p>
+            <p>Module : Électronique Appliquée (Master 1 AII)</p>
+            <br>
+            <p>Créé par : <span class="highlight-blue">Dahane Ahmed Lamine</span></p>
+        </div>
+    </div>
+
+    <div class="container">
+        
+        <section id="intro">
+            <h2 class="section-title">Introduction : Fonction de Transfert Générale</h2>
+            <p>Le fascicule du TP nous donne la fonction de transfert générale du montage de Sallen-Key basé sur 4 impédances \((Z_1, Z_2, Z_3, Z_4)\) et un AOP monté en amplificateur non-inverseur de gain \(K\).</p>
+            
+            <div class="math-box">
+                \[ H(p) = \frac{K \cdot Z_3 Z_4}{Z_3(Z_1 + Z_2 + Z_4) + Z_1 Z_2 + Z_1 Z_4(1 - K)} \]
+                <p>Avec le gain statique de l'AOP : \( K = 1 + \frac{R_b}{R_a} \)</p>
+            </div>
+        </section>
+
+        <section id="partie1">
+            <h2 class="section-title">Partie 1 : Filtre Passe-Bas du Deuxième Ordre</h2>
+            
+            <h3>1.1 - Visualisation du Montage (Sallen-Key LPF)</h3>
+            <p>Pour obtenir un filtre passe-bas, les impédances séries sont des résistances et les impédances parallèles/contre-réaction sont des condensateurs.</p>
+            
+            <div class="circuit-container">
+                <svg viewBox="0 0 800 350" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="150" r="5" fill="#4cc9f0" />
+                    <text x="20" y="155" class="svg-text">Ve</text>
+                    <line x1="50" y1="150" x2="100" y2="150" class="svg-line" />
+                    
+                    <rect x="100" y="135" width="60" height="30" class="svg-comp" />
+                    <text x="115" y="125" class="svg-text">R1</text>
+                    <line x1="160" y1="150" x2="250" y2="150" class="svg-line" />
+                    
+                    <circle cx="250" cy="150" r="5" class="svg-node" />
+                    <text x="240" y="135" class="svg-text" fill="#c77dff">N</text>
+
+                    <line x1="250" y1="150" x2="300" y2="150" class="svg-line" />
+                    <rect x="300" y="135" width="60" height="30" class="svg-comp" />
+                    <text x="315" y="125" class="svg-text">R2</text>
+                    <line x1="360" y1="150" x2="420" y2="150" class="svg-line" />
+
+                    <line x1="420" y1="150" x2="420" y2="200" class="svg-line" />
+                    <line x1="405" y1="200" x2="435" y2="200" class="svg-comp" />
+                    <line x1="405" y1="215" x2="435" y2="215" class="svg-comp" />
+                    <text x="445" y="215" class="svg-text">C2</text>
+                    <line x1="420" y1="215" x2="420" y2="260" class="svg-line" />
+                    <line x1="400" y1="260" x2="440" y2="260" class="svg-line" /> <line x1="250" y1="150" x2="250" y2="50" class="svg-line" />
+                    <line x1="250" y1="50" x2="350" y2="50" class="svg-line" />
+                    <line x1="350" y1="35" x2="350" y2="65" class="svg-comp" />
+                    <line x1="365" y1="35" x2="365" y2="65" class="svg-comp" />
+                    <text x="345" y="25" class="svg-text">C1</text>
+                    <line x1="365" y1="50" x2="600" y2="50" class="svg-line" />
+                    <line x1="600" y1="50" x2="600" y2="150" class="svg-line" />
+
+                    <polygon points="420,110 420,230 540,170" class="svg-comp" />
+                    <text x="435" y="145" class="svg-text">+</text>
+                    <text x="435" y="205" class="svg-text">-</text>
+
+                    <line x1="420" y1="190" x2="380" y2="190" class="svg-line" />
+                    <line x1="380" y1="190" x2="380" y2="250" class="svg-line" />
+                    <rect x="365" y="250" width="30" height="40" class="svg-comp" />
+                    <text x="330" y="275" class="svg-text">Ra</text>
+                    <line x1="380" y1="290" x2="380" y2="310" class="svg-line" />
+                    <line x1="360" y1="310" x2="400" y2="310" class="svg-line" /> <line x1="380" y1="190" x2="380" y2="110" class="svg-line" />
+                    <line x1="380" y1="110" x2="480" y2="110" class="svg-line" />
+                    <rect x="480" y="95" width="50" height="30" class="svg-comp" />
+                    <text x="490" y="85" class="svg-text">Rb</text>
+                    <line x1="530" y1="110" x2="570" y2="110" class="svg-line" />
+                    <line x1="570" y1="110" x2="570" y2="170" class="svg-line" />
+
+                    <line x1="540" y1="170" x2="680" y2="170" class="svg-line" />
+                    <circle cx="680" cy="170" r="5" fill="#4cc9f0" />
+                    <text x="695" y="175" class="svg-text">Vs</text>
+                </svg>
+            </div>
+
+            <h3>1.2 - Démonstration de la Fonction de Transfert (A à Z)</h3>
+            <p>On injecte les impédances du montage Passe-Bas : \(Z_1 = R_1, \; Z_2 = R_2, \; Z_3 = \frac{1}{C_1 p}, \; Z_4 = \frac{1}{C_2 p}\).</p>
+            
+            <div class="math-box">
+                <p>1. Substituons dans le numérateur :</p>
+                \[ K \cdot Z_3 Z_4 = \frac{K}{C_1 C_2 p^2} \]
+                
+                <p>2. Substituons dans le dénominateur :</p>
+                \[ Den = \frac{1}{C_1 p}\left(R_1 + R_2 + \frac{1}{C_2 p}\right) + R_1 R_2 + \frac{R_1}{C_2 p}(1-K) \]
+                
+                <p>3. Mettons l'équation complète en multipliant le numérateur et le dénominateur par \((C_1 C_2 p^2)\) pour éliminer les fractions complexes :</p>
+                \[ H(p) = \frac{K}{(R_1 + R_2)C_2 p + 1 + R_1 R_2 C_1 C_2 p^2 + R_1 C_1 p (1-K)} \]
+                
+                <p>4. Réorganisons selon les puissances de \(p\) et divisons par \((R_1 R_2 C_1 C_2)\) pour obtenir la forme \(H(p) = \frac{c}{p^2 + ap + b}\) :</p>
+                \[ H(p) = \frac{ \frac{K}{R_1 R_2 C_1 C_2} }{ p^2 + p \left[ \frac{1}{R_2 C_1} + \frac{1}{R_1 C_1} + \frac{1-K}{R_2 C_2} \right] + \frac{1}{R_1 R_2 C_1 C_2} } \]
+            </div>
+
+            <h3>1.3 - Application Numérique et Identification</h3>
+            <p>D'après le TP : \(R_1 = R_2 = R = 10\text{ k}\Omega\), \(C_1 = C_2 = C = 10\text{ nF}\), et \(R_a = R_b = 1\text{ k}\Omega \Rightarrow K = 2\).</p>
+            
+            <div class="math-box">
+                <p>Calcul des constantes intermédiaires :</p>
+                <ul>
+                    <li>\( R \cdot C = 10^4 \times 10^{-8} = 10^{-4} \text{ s} \)</li>
+                    <li>\( b = \frac{1}{(RC)^2} = \frac{1}{(10^{-4})^2} = 10^8 \)</li>
+                    <li>\( c = K \cdot b = 2 \times 10^8 \)</li>
+                    <li>\( a = \frac{2}{RC} + \frac{1-2}{RC} = \frac{1}{RC} = 10^4 \)</li>
+                </ul>
+                <p><strong>Fonction de Transfert Numérique :</strong></p>
+                \[ H_{PB}(p) = \frac{2 \cdot 10^8}{p^2 + 10^4 p + 10^8} \]
+            </div>
+
+            <p><strong>Interprétation des Caractéristiques :</strong> Par identification avec la forme canonique \( \frac{K \omega_0^2}{p^2 + 2m\omega_0 p + \omega_0^2} \) :</p>
+            <ul>
+                <li>Pulsation propre : \(\omega_0 = \sqrt{10^8} = 10^4 \text{ rad/s}\) \(\Rightarrow\) <strong>Fréquence de coupure théorique \(f_0 \approx 1591.5 \text{ Hz}\)</strong>.</li>
+                <li>Coefficient d'amortissement : \(2m(10^4) = 10^4 \Rightarrow\) <strong>\(m = 0.5\)</strong>. (Le filtre présente une résonance car \(m < \frac{1}{\sqrt{2}}\)).</li>
+            </ul>
+
+            <div class="charts-grid">
+                <div class="chart-wrapper"><canvas id="lpMagChart"></canvas></div>
+                <div class="chart-wrapper"><canvas id="lpPhaseChart"></canvas></div>
+            </div>
+        </section>
+
+        <section id="partie2">
+            <h2 class="section-title">Partie 2 : Filtre Passe-Haut du Deuxième Ordre</h2>
+            
+            <div class="alert-box">
+                <strong>Note Analytique :</strong> Le fascicule demande de mettre l'équation sous la forme \(H(p) = \frac{c \cdot p}{p^2 + ap + b}\). Ceci est une erreur typographique (cette forme correspond à un passe-bande). Avec les impédances données (\(Z_1, Z_2\) capacitifs et \(Z_3, Z_4\) résistifs), le montage Sallen-Key génère rigoureusement un vrai <strong>Passe-Haut</strong> de forme \(H(p) = \frac{c \cdot p^2}{p^2 + ap + b}\). La démonstration ci-dessous le prouve.
+            </div>
+
+            <h3>2.1 - Visualisation du Montage (Sallen-Key HPF)</h3>
+            <p>On intervertit les rôles : les impédances séries sont des condensateurs, les impédances parallèles sont des résistances.</p>
+
+            <div class="circuit-container">
+                <svg viewBox="0 0 800 350" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="150" r="5" fill="#4cc9f0" />
+                    <text x="20" y="155" class="svg-text">Ve</text>
+                    <line x1="50" y1="150" x2="100" y2="150" class="svg-line" />
+                    
+                    <line x1="100" y1="135" x2="100" y2="165" class="svg-comp" />
+                    <line x1="115" y1="135" x2="115" y2="165" class="svg-comp" />
+                    <text x="95" y="125" class="svg-text">C1</text>
+                    <line x1="115" y1="150" x2="250" y2="150" class="svg-line" />
+                    
+                    <circle cx="250" cy="150" r="5" class="svg-node" />
+                    <text x="240" y="135" class="svg-text" fill="#c77dff">N</text>
+
+                    <line x1="250" y1="150" x2="300" y2="150" class="svg-line" />
+                    <line x1="300" y1="135" x2="300" y2="165" class="svg-comp" />
+                    <line x1="315" y1="135" x2="315" y2="165" class="svg-comp" />
+                    <text x="295" y="125" class="svg-text">C2</text>
+                    <line x1="315" y1="150" x2="420" y2="150" class="svg-line" />
+
+                    <line x1="420" y1="150" x2="420" y2="200" class="svg-line" />
+                    <rect x="405" y="200" width="30" height="40" class="svg-comp" />
+                    <text x="445" y="225" class="svg-text">R2</text>
+                    <line x1="420" y1="240" x2="420" y2="260" class="svg-line" />
+                    <line x1="400" y1="260" x2="440" y2="260" class="svg-line" /> <line x1="250" y1="150" x2="250" y2="50" class="svg-line" />
+                    <line x1="250" y1="50" x2="330" y2="50" class="svg-line" />
+                    <rect x="330" y="35" width="60" height="30" class="svg-comp" />
+                    <text x="345" y="25" class="svg-text">R1</text>
+                    <line x1="390" y1="50" x2="600" y2="50" class="svg-line" />
+                    <line x1="600" y1="50" x2="600" y2="150" class="svg-line" />
+
+                    <polygon points="420,110 420,230 540,170" class="svg-comp" />
+                    <text x="435" y="145" class="svg-text">+</text>
+                    <text x="435" y="205" class="svg-text">-</text>
+
+                    <line x1="420" y1="190" x2="380" y2="190" class="svg-line" />
+                    <line x1="380" y1="190" x2="380" y2="250" class="svg-line" />
+                    <rect x="365" y="250" width="30" height="40" class="svg-comp" />
+                    <text x="330" y="275" class="svg-text">Ra</text>
+                    <line x1="380" y1="290" x2="380" y2="310" class="svg-line" />
+                    <line x1="360" y1="310" x2="400" y2="310" class="svg-line" />
+
+                    <line x1="380" y1="190" x2="380" y2="110" class="svg-line" />
+                    <line x1="380" y1="110" x2="480" y2="110" class="svg-line" />
+                    <rect x="480" y="95" width="50" height="30" class="svg-comp" />
+                    <text x="490" y="85" class="svg-text">Rb</text>
+                    <line x1="530" y1="110" x2="570" y2="110" class="svg-line" />
+                    <line x1="570" y1="110" x2="570" y2="170" class="svg-line" />
+
+                    <line x1="540" y1="170" x2="680" y2="170" class="svg-line" />
+                    <circle cx="680" cy="170" r="5" fill="#4cc9f0" />
+                    <text x="695" y="175" class="svg-text">Vs</text>
+                </svg>
+            </div>
+
+            <h3>2.2 - Démonstration de la Fonction de Transfert</h3>
+            <p>On injecte : \(Z_1 = \frac{1}{C_1 p}, \; Z_2 = \frac{1}{C_2 p}, \; Z_3 = R_1, \; Z_4 = R_2\).</p>
+            
+            <div class="math-box">
+                <p>En remplaçant dans la formule générale et en multipliant par \((C_1 C_2 p^2)\) pour normaliser, on obtient :</p>
+                \[ H(p) = \frac{K R_1 R_2 C_1 C_2 p^2}{R_1 R_2 C_1 C_2 p^2 + p(R_1 C_2 + R_1 C_1 + R_2 C_2(1-K)) + 1} \]
+                
+                <p>En divisant tout par \((R_1 R_2 C_1 C_2)\), la véritable équation canonique apparaît :</p>
+                \[ H(p) = \frac{ K \cdot p^2 }{ p^2 + p \left[ \frac{1}{R_2 C_1} + \frac{1}{R_2 C_2} + \frac{1-K}{R_1 C_1} \right] + \frac{1}{R_1 R_2 C_1 C_2} } \]
+                <p>On confirme bien la présence de \(p^2\) au numérateur (Passe-Haut).</p>
+            </div>
+
+            <h3>2.3 - Application Numérique</h3>
+            <p>Avec les mêmes valeurs : \(R=10\text{ k}\Omega\), \(C=10\text{ nF}\), \(K=2\).</p>
+            
+            <div class="math-box">
+                <ul>
+                    <li>\( b = \frac{1}{(RC)^2} = 10^8 \)</li>
+                    <li>\( c = K = 2 \)</li>
+                    <li>\( a = \frac{2}{RC} - \frac{1}{RC} = 10^4 \)</li>
+                </ul>
+                <p><strong>Fonction de Transfert Numérique :</strong></p>
+                \[ H_{PH}(p) = \frac{2 \cdot p^2}{p^2 + 10^4 p + 10^8} \]
+            </div>
+            <p><strong>Interprétation :</strong> La fréquence de cassure \(\omega_0 = 10^4 \text{ rad/s} \; (1591.5 \text{ Hz})\) et l'amortissement \(m = 0.5\) sont identiques au filtre passe-bas grâce à la symétrie des composants, mais le comportement rejette désormais les basses fréquences.</p>
+
+            <div class="charts-grid">
+                <div class="chart-wrapper"><canvas id="hpMagChart"></canvas></div>
+                <div class="chart-wrapper"><canvas id="hpPhaseChart"></canvas></div>
+            </div>
+        </section>
+
+    </div>
+
+    <footer>
+        <p>&copy; 2026 Dahane Ahmed Lamine - Projet GitHub</p>
+        <p style="font-size: 0.8rem; margin-top: 5px;">Thème : Astronomic Google Pixel Violet Blue</p>
+    </footer>
+
+    <script>
+        const w0 = 10000; // Pulsation rad/s
+        const m = 0.5;
+        const K = 2;
+        const A0_dB = 20 * Math.log10(K); // Gain max 6 dB
+
+        // --- Données Passe Bas ---
+        let lpLabels = [], lpMag = [], lpPhase = [];
+        for(let f = 100; f <= 100000; f *= 1.2) {
+            let w = 2 * Math.PI * f;
+            let x = w / w0;
+            
+            // Gain: |H| = K / sqrt((1-x^2)^2 + (2mx)^2)
+            let mag = K / Math.sqrt(Math.pow(1 - x*x, 2) + Math.pow(2*m*x, 2));
+            lpMag.push(20 * Math.log10(mag));
+            
+            // Phase: atan2 gère les quadrants.
+            let ph = -Math.atan2(2*m*x, 1 - x*x);
+            lpPhase.push(ph * 180 / Math.PI);
+            lpLabels.push(f.toFixed(0));
+        }
+
+        // --- Données Passe Haut ---
+        let hpLabels = [], hpMag = [], hpPhase = [];
+        for(let f = 100; f <= 100000; f *= 1.2) {
+            let w = 2 * Math.PI * f;
+            let x = w / w0;
+            
+            // Gain: |H| = K*x^2 / sqrt((1-x^2)^2 + (2mx)^2)
+            let mag = (K * x * x) / Math.sqrt(Math.pow(1 - x*x, 2) + Math.pow(2*m*x, 2));
+            hpMag.push(20 * Math.log10(mag));
+            
+            // Phase: numérateur est réel négatif (car p^2 = -w^2) -> angle de Pi.
+            let ph = Math.PI - Math.atan2(2*m*x, 1 - x*x);
+            hpPhase.push(ph * 180 / Math.PI);
+            hpLabels.push(f.toFixed(0));
+        }
+
+        // --- Config Graphes ---
+        const commonOptions = {
+            responsive: true, maintainAspectRatio: false,
+            scales: {
+                x: { type: 'category', title: { display: true, text: 'Fréquence (Hz) [Échelle Logarithmique]', color: '#c77dff' }, ticks: { color: '#e0e1dd', maxTicksLimit: 10 } },
+                y: { grid: { color: 'rgba(76, 201, 240, 0.1)' } }
+            },
+            plugins: { legend: { labels: { color: '#e0e1dd', font: { family: 'Rajdhani', size: 14 } } } }
+        };
+
+        // Graphiques Passe-Bas
+        new Chart(document.getElementById('lpMagChart'), {
+            type: 'line',
+            data: { labels: lpLabels, datasets: [{ label: 'Gain Passe-Bas (dB)', data: lpMag, borderColor: '#4cc9f0', backgroundColor: 'rgba(76, 201, 240, 0.1)', borderWidth: 3, fill: true, tension: 0.4 }] },
+            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { ...commonOptions.scales.y, title: { display: true, text: 'G (dB)', color: '#4cc9f0' }, ticks: { color: '#4cc9f0' } } } }
+        });
+        new Chart(document.getElementById('lpPhaseChart'), {
+            type: 'line',
+            data: { labels: lpLabels, datasets: [{ label: 'Phase Passe-Bas (°)', data: lpPhase, borderColor: '#7b2cbf', backgroundColor: 'rgba(123, 44, 191, 0.1)', borderWidth: 3, fill: true, tension: 0.4 }] },
+            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { ...commonOptions.scales.y, title: { display: true, text: 'φ (°)', color: '#7b2cbf' }, ticks: { color: '#7b2cbf' } } } }
+        });
+
+        // Graphiques Passe-Haut
+        new Chart(document.getElementById('hpMagChart'), {
+            type: 'line',
+            data: { labels: hpLabels, datasets: [{ label: 'Gain Passe-Haut (dB)', data: hpMag, borderColor: '#4cc9f0', backgroundColor: 'rgba(76, 201, 240, 0.1)', borderWidth: 3, fill: true, tension: 0.4 }] },
+            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { ...commonOptions.scales.y, title: { display: true, text: 'G (dB)', color: '#4cc9f0' }, ticks: { color: '#4cc9f0' } } } }
+        });
+        new Chart(document.getElementById('hpPhaseChart'), {
+            type: 'line',
+            data: { labels: hpLabels, datasets: [{ label: 'Phase Passe-Haut (°)', data: hpPhase, borderColor: '#7b2cbf', backgroundColor: 'rgba(123, 44, 191, 0.1)', borderWidth: 3, fill: true, tension: 0.4 }] },
+            options: { ...commonOptions, scales: { ...commonOptions.scales, y: { ...commonOptions.scales.y, title: { display: true, text: 'φ (°)', color: '#7b2cbf' }, ticks: { color: '#7b2cbf' } } } }
+        });
+    </script>
+</body>
+</html>
